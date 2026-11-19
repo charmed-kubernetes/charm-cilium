@@ -54,6 +54,15 @@ def charm(request, harness: Harness[CiliumCharm]):
 
 
 @pytest.fixture(autouse=True)
+def cni_conf_dir(tmp_path, monkeypatch):
+    """Redirect the charm's CNI config directory away from the host's /etc/cni/net.d."""
+    conf_dir = tmp_path / "cni-net.d"
+    conf_dir.mkdir()
+    monkeypatch.setattr("charm.CNI_CONF_DIR", conf_dir)
+    return conf_dir
+
+
+@pytest.fixture(autouse=True)
 def lk_client():
     with mock.patch("ops.manifests.manifest.Client", autospec=True) as mock_lightkube:
         yield mock_lightkube.return_value

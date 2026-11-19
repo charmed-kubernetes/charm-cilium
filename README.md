@@ -17,7 +17,8 @@ Charmed Kubernetes.
 
 ## Cilium releases and upgrades
 
-The default is Cilium **1.20.5**, whose [upstream compatibility matrix](https://github.com/cilium/cilium/blob/v1.20.5/Documentation/network/kubernetes/compatibility.rst)
+The `release` config option has no schema default. When it is unset, the charm
+falls back to the bundled version in `upstream/cilium/version`, Cilium **1.20.5**, whose [upstream compatibility matrix](https://github.com/cilium/cilium/blob/v1.20.5/Documentation/network/kubernetes/compatibility.rst)
 includes Kubernetes 1.36. Cilium 1.16.19, 1.17.18, 1.18.17 and 1.19.11 are also
 bundled for staged upgrades; bundling does not imply Kubernetes 1.36 support for
 those older lines. All previously bundled versions are retained.
@@ -25,7 +26,7 @@ those older lines. All previously bundled versions are retained.
 **Promotion gate:** [PR #27](https://github.com/charmed-kubernetes/charm-cilium/pull/27)
 reverted the previous 1.17 default pending dual-stack environment testing. That
 testing concern is not resolved by the upstream Kubernetes compatibility matrix.
-The integration suite now selects 1.20.5, but does not cover dual-stack clusters
+The integration suite selects 1.20.5, but does not cover dual-stack clusters
 and its existing Hubble flow test remains disabled. Default promotion requires
 maintainer-approved IPv4/dual-stack host-environment, Hubble and sequential-upgrade
 runtime evidence, plus availability of every image in the configured mirror.
@@ -44,8 +45,10 @@ DaemonSet's tagged version before changing either Cilium or Hubble, blocks
 multi-minor transitions and unknown installed versions, and requires a completed
 DaemonSet rollout before a version change. API lookup errors are not treated as
 fresh installations. A missing DaemonSet (HTTP 404) permits a fresh installation.
-An existing cluster with no explicit `release` will be blocked safely after
-refresh rather than jumping to the new default.
+An existing cluster with no explicit `release` falls back to the bundled 1.20.5
+after refresh; the guard blocks that change unless it is the next permitted
+minor, rather than jumping several minors. Set `release` explicitly to control
+which version is deployed.
 
 Following the [upstream upgrade guide](https://github.com/cilium/cilium/blob/v1.20.5/Documentation/operations/upgrade.rst)
 and [adjacent-minor requirement](https://github.com/cilium/cilium/blob/v1.20.5/Documentation/operations/upgrade-warning.rst),

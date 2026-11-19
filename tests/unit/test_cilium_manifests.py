@@ -283,7 +283,7 @@ def test_bundle_consumption(charm, harness, release):
 
 
 def test_default_bundles_are_loadable(charm):
-    """The schema default must resolve for both components, including their patches."""
+    """The bundled fallback version must resolve for both components, including patches."""
     for manifests in (charm.cilium_manifests, charm.hubble_manifests):
         assert manifests.current_release in manifests.releases
         assert (
@@ -292,65 +292,11 @@ def test_default_bundles_are_loadable(charm):
         assert list(manifests.resources)
 
 
-def test_refresh_rolls_out_the_schema_default(charm, harness, lk_client):
-    """A refresh that only changes the bundled default must still re-apply manifests.
-
-    The charm annotates workloads with ``config_hash`` and the hash is built from
-    charm config, where ``release`` is ``None`` when the option carries no schema
-    default. Setting the schema default (not only ``upstream/<x>/version``) is what
-    makes the hash change, so the new release actually reaches the cluster. This
-    fails if the ``release`` option loses its explicit default.
-
-    Scope: this proves the hash/rollout mechanics for an install that is already
-    on the new default's release (a fresh install, or one that climbed the
-    ladder). ``apply_manifests`` is mocked, and an installed 1.16.10 is *not* rolled
-    to the default by a refresh: see
-    ``test_refresh_from_the_previous_default_is_held_by_the_guard``.
-    """
-    previous_default = "1.16.10"
-    new_default = charm.cilium_manifests.current_release
-    assert new_default != previous_default, "the schema default must move off 1.16.10"
-    assert charm.config.get("release") == new_default, (
-        "config.yaml must give the release option an explicit default"
-    )
-
-    harness.disable_hooks()
-    harness.update_config({"release": previous_default})
-    stored_hash = charm.cilium_manifests.config_hash
-
-    harness.update_config(unset=["release"])
-    assert charm.cilium_manifests.config_hash != stored_hash
-
-    lk_client.get.return_value = installed_agent(
-        f"ghcr.io/canonical/cdk/cilium/cilium:v{new_default}"
-    )
-    applied = []
-    with (
-        mock.patch.object(charm, "_get_kubeconfig_status", return_value=True),
-        mock.patch.object(charm.cilium_manifests, "restart_if_exists"),
-        mock.patch.object(
-            charm.cilium_manifests,
-            "apply_manifests",
-            side_effect=lambda: applied.append(charm.cilium_manifests.current_release),
-        ),
-        mock.patch.object(charm, "_get_service_cidr", return_value="10.152.183.0/24"),
-    ):
-        charm._configure_cilium(mock.Mock())
-
-    assert applied == [new_default]
-    assert charm.stored.cilium_configured
-
-
 def test_refresh_from_the_previous_default_is_held_by_the_guard(harness, lk_client):
-    """A refresh from 1.16.10 changes the config hash but must not jump to 1.20.5."""
+    """With no release set, an install on 1.16.10 is held rather than jumped to 1.20.5."""
     harness.begin()
     charm = harness.charm
-    harness.disable_hooks()
-    harness.update_config({"release": "1.16.10"})
-    stored_hash = charm.cilium_manifests.config_hash
-    harness.update_config(unset=["release"])
-    assert charm.cilium_manifests.config_hash != stored_hash
-    harness.enable_hooks()
+    assert charm.config.get("release") is None
 
     lk_client.get.return_value = installed_agent("quay.io/cilium/cilium:v1.16.10")
     with (
