@@ -46,11 +46,13 @@ jobs:
           credentials-yaml: ${{ secrets.CREDENTIALS_YAML }}
           clouds-yaml: ${{ secrets.CLOUDS_YAML }}
           bootstrap-constraints: "arch=amd64 cores=2 mem=4G"
+          # Machines are deployed on jammy (tests/data/vsphere-overlay.yaml), and vSphere
+          # can only provision the base the controller was bootstrapped with.
           bootstrap-options: >-
-            ${{ vars.VSPHERE_BOOTSTRAP_NOBLE }}
-            ${{ vars.VSPHERE_BOOTSTRAP_DATASTORE }}
-            ${{ vars.VSPHERE_BOOTSTRAP_VLAN_2763 }}
-            ${{ vars.VSPHERE_BOOTSTRAP_HARDWARE_VERSION }}
+            ${{ secrets.JAMMY_BOOTSTRAP_OPTIONS }}
+            --model-default datastore=vsanDatastore
+            --model-default primary-network=VLAN_2763
+            --model-default force-vm-hardware-version=17
       - name: Run test
         run: >-
           timeout --foreground 105m tox -e integration -- --basetemp=/home/ubuntu/pytest
